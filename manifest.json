@@ -1,0 +1,19 @@
+{
+  "name": "ChangoJunín — Precios La Anónima",
+  "short_name": "ChangoJunín",
+  "description": "Armá tu carrito en tiempo real escaneando códigos de barras en La Anónima, Junín de los Andes.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f766e",
+  "lang": "es-AR",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230f766e'/%3E%3Cpath d='M136 160h264l-28 152H172L136 160zm-36-40h44l10 40m46 212a28 28 0 1 0 0 56 28 28 0 0 0 0-56zm168 0a28 28 0 1 0 0 56 28 28 0 0 0 0-56z' fill='none' stroke='%23ffffff' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
