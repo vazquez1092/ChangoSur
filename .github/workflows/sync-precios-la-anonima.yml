@@ -19,7 +19,7 @@ jobs:
           from datetime import datetime, timezone
 
           SEPA_SUCURSAL = "sepa:2-1-147"
-          URL_FUENTE = f"{supa_url}/rest/v1/chango_productos?on_conflict=ean,sucursal"
+          URL_FUENTE = f"https://guali.com.ar/api/v1/sucursales/{SEPA_SUCURSAL}/productos"
 
           productos_a_subir = []
           try:
@@ -66,7 +66,7 @@ jobs:
               lote = productos_a_subir[i:i + batch_size]
               payload = json.dumps(lote).encode("utf-8")
               req_supa = urllib.request.Request(
-                  f"{supa_url}/rest/v1/productos?on_conflict=ean",
+                  f"{supa_url}/rest/v1/chango_productos?on_conflict=ean,sucursal",
                   data=payload,
                   method="POST",
                   headers={
