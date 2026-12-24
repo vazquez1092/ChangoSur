@@ -74,8 +74,16 @@ jobs:
               print("No se obtuvieron productos en esta corrida.")
               exit(0)
 
-          supa_url = os.environ["SUPABASE_URL"].rstrip("/")
-          supa_key = os.environ["SUPABASE_KEY"]
+          supa_url = os.environ["SUPABASE_URL"].strip().rstrip("/")
+          supa_key = os.environ["SUPABASE_KEY"].strip()
+
+          supa_headers = {
+              "apikey": supa_key,
+              "Content-Type": "application/json",
+              "Prefer": "resolution=merge-duplicates"
+          }
+          if supa_key.startswith("eyJ"):
+              supa_headers["Authorization"] = f"Bearer {supa_key}"
 
           batch_size = 500
           for i in range(0, len(productos_a_subir), batch_size):
@@ -85,12 +93,7 @@ jobs:
                   f"{supa_url}/rest/v1/chango_productos?on_conflict=ean,sucursal",
                   data=payload,
                   method="POST",
-                  headers={
-                      "apikey": supa_key,
-                      "Authorization": f"Bearer {supa_key}",
-                      "Content-Type": "application/json",
-                      "Prefer": "resolution=merge-duplicates"
-                  }
+                  headers=supa_headers
               )
               with urllib.request.urlopen(req_supa, timeout=30) as resp:
                   print(f"Lote {i // batch_size + 1} sincronizado -> HTTP {resp.status}")
