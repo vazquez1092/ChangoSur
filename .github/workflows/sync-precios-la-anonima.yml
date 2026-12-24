@@ -1,0 +1,81 @@
+name: Actualizar Precios La Anónima (Junín de los Andes)
+
+on:
+  schedule:
+    - cron: '0 11 * * *'
+  workflow_dispatch:
+
+jobs:
+  sync-precios:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar catálogo SEPA y actualizar Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.CHANGO_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.CHANGO_SUPABASE_SERVICE_KEY }}
+        run: |
+          python3 - << 'EOF'
+          import os, json, urllib.request
+          from datetime import datetime, timezone
+
+          SEPA_SUCURSAL = "sepa:2-1-147"
+          URL_FUENTE = f"https://guali.com.ar/api/v1/sucursales/{SEPA_SUCURSAL}/productos"
+
+          productos_a_subir = []
+          try:
+              req = urllib.request.Request(
+                  URL_FUENTE,
+                  headers={"User-Agent": "Mozilla/5.0"}
+              )
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  data = json.loads(resp.read().decode("utf-8"))
+                  items = data.get("productos", data if isinstance(data, list) else [])
+
+                  for item in items:
+                      ean = str(item.get("ean") or item.get("id") or "").strip()
+                      precio = item.get("precio")
+                      nombre = (item.get("nombre") or item.get("descripcion") or "").strip()
+
+                      if not ean or not precio or not nombre:
+                          continue
+
+                      productos_a_subir.append({
+                          "ean": ean,
+                          "nombre": nombre,
+                          "marca": (item.get("marca") or "Genérica").strip(),
+                          "categoria": (item.get("categoria") or "Almacén").strip(),
+                          "precio": float(precio),
+                          "sucursal": "la_anonima_junin",
+                          "fuente": "oficial",
+                          "actualizado_en": datetime.now(timezone.utc).isoformat()
+                      })
+          except Exception as e:
+              print("Aviso al consultar la fuente externa:", e)
+
+          print(f"Productos listos para sincronizar: {len(productos_a_subir)}")
+
+          if not productos_a_subir:
+              print("No se obtuvieron productos en esta corrida.")
+              exit(0)
+
+          supa_url = os.environ["SUPABASE_URL"].rstrip("/")
+          supa_key = os.environ["SUPABASE_KEY"]
+
+          batch_size = 500
+          for i in range(0, len(productos_a_subir), batch_size):
+              lote = productos_a_subir[i:i + batch_size]
+              payload = json.dumps(lote).encode("utf-8")
+              req_supa = urllib.request.Request(
+                  f"{supa_url}/rest/v1/productos?on_conflict=ean",
+                  data=payload,
+                  method="POST",
+                  headers={
+                      "apikey": supa_key,
+                      "Authorization": f"Bearer {supa_key}",
+                      "Content-Type": "application/json",
+                      "Prefer": "resolution=merge-duplicates"
+                  }
+              )
+              with urllib.request.urlopen(req_supa, timeout=30) as resp:
+                  print(f"Lote {i // batch_size + 1} sincronizado -> HTTP {resp.status}")
+          EOF
