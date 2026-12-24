@@ -19,7 +19,7 @@ jobs:
           from datetime import datetime, timezone
 
           SEPA_SUCURSAL = "sepa:2-1-147"
-          URL_FUENTE = f"https://guali.com.ar/api/v1/sucursales/{SEPA_SUCURSAL}/productos"
+          URL_FUENTE = f"{supa_url}/rest/v1/chango_productos?on_conflict=ean,sucursal"
 
           productos_a_subir = []
           try:
