@@ -300,7 +300,23 @@ async function renderSearch(query) {
   searchResults.innerHTML = '';
 
   if (groups.length === 0) {
-    searchResults.innerHTML = `<p class="text-sm text-slate-500 py-2">Sin resultados. Probá escanear el código para cargarlo.</p>`;
+    const cleanQ = String(query || '').trim();
+    const isEan = /^[0-9]{8,14}$/.test(cleanQ);
+    searchResults.innerHTML = `
+      <div class="bg-white p-4 rounded-xl border border-slate-200 text-center space-y-2.5">
+        <p class="text-sm text-slate-500">Sin resultados${cleanQ ? ` para "${cleanQ}"` : ''}.</p>
+        <button id="btn-manual-add" type="button"
+          class="w-full py-2.5 rounded-xl bg-teal-700 active:bg-teal-800 text-white font-semibold text-sm">
+          + Cargar producto / precio manualmente
+        </button>
+      </div>
+    `;
+    document.getElementById('btn-manual-add')?.addEventListener('click', () => {
+      openProductModal({
+        ean: isEan ? cleanQ : String(Date.now()).slice(-13),
+        isNew: true,
+      });
+    });
     return;
   }
 
