@@ -43,10 +43,32 @@ export function triggerFeedback() {
 export async function startScanner(elementId, onDetected, onError) {
   if (isScanning) return;
 
+  if (!window.isSecureContext) {
+    onError?.('La cámara requiere HTTPS (abrí la app desde Vercel o localhost).');
+    return;
+  }
+
   if (typeof window.Html5Qrcode === 'undefined') {
     onError?.('No se pudo cargar la librería html5-qrcode.');
     return;
   }
+
+  const config = {
+    fps: 10,
+    qrbox: { width: 260, height: 140 },
+    aspectRatio: 1.5,
+  };
+
+  const handleSuccess = (decodedText) => {
+    const now = Date.now();
+    if (decodedText === lastCode && now - lastScanTime < SCAN_COOLDOWN_MS) {
+      return;
+    }
+    lastCode = decodedText;
+    lastScanTime = now;
+    triggerFeedback();
+    onDetected(decodedText);
+  };
 
   try {
     html5QrInstance = new window.Html5Qrcode(elementId, {
@@ -57,32 +79,26 @@ export async function startScanner(elementId, onDetected, onError) {
       verbose: false,
     });
 
-    await html5QrInstance.start(
-      { facingMode: 'environment' },
-      {
-        fps: 10,
-        qrbox: { width: 260, height: 140 },
-        aspectRatio: 1.5,
-      },
-      (decodedText) => {
-        const now = Date.now();
-        if (decodedText === lastCode && now - lastScanTime < SCAN_COOLDOWN_MS) {
-          return;
-        }
-        lastCode = decodedText;
-        lastScanTime = now;
-        triggerFeedback();
-        onDetected(decodedText);
-      },
-      () => {
-        // Errores frame-a-frame normales cuando no hay código en foco
+    try {
+      await html5QrInstance.start(
+        { facingMode: 'environment' },
+        config,
+        handleSuccess,
+        () => {}
+      );
+    } catch {
+      const cameras = await window.Html5Qrcode.getCameras();
+      if (!cameras || cameras.length === 0) {
+        throw new Error('No se detectó ninguna cámara disponible.');
       }
-    );
+      const fallbackCam = cameras[cameras.length - 1].id;
+      await html5QrInstance.start(fallbackCam, config, handleSuccess, () => {});
+    }
 
     isScanning = true;
   } catch (err) {
     isScanning = false;
-    onError?.(err?.message || 'No se pudo acceder a la cámara trasera.');
+    onError?.(err?.message || 'No se pudo acceder a la cámara. Verificá los permisos del navegador.');
   }
 }
 
