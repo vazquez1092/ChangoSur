@@ -9,48 +9,64 @@ jobs:
   sync-precios:
     runs-on: ubuntu-latest
     steps:
-      - name: Descargar catálogo SEPA y actualizar Supabase
+      - name: Descargar catálogo Precios Claros y actualizar Supabase
         env:
           SUPABASE_URL: ${{ secrets.CHANGO_SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.CHANGO_SUPABASE_SERVICE_KEY }}
         run: |
           python3 - << 'EOF'
-          import os, json, urllib.request
+          import os, json, time, urllib.request
           from datetime import datetime, timezone
 
-          SEPA_SUCURSAL = "sepa:2-1-147"
-          URL_FUENTE = f"https://guali.com.ar/api/v1/sucursales/{SEPA_SUCURSAL}/productos"
+          SUCURSAL_SEPA = "2-1-147"
+          HEADERS = {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+              "Accept": "application/json, text/plain, */*",
+              "Referer": "https://www.preciosclaros.gob.ar/",
+              "Origin": "https://www.preciosclaros.gob.ar"
+          }
 
           productos_a_subir = []
-          try:
-              req = urllib.request.Request(
-                  URL_FUENTE,
-                  headers={"User-Agent": "Mozilla/5.0"}
-              )
-              with urllib.request.urlopen(req, timeout=30) as resp:
-                  data = json.loads(resp.read().decode("utf-8"))
-                  items = data.get("productos", data if isinstance(data, list) else [])
+          limit = 100
+          offset = 0
+          max_pages = 50
 
-                  for item in items:
-                      ean = str(item.get("ean") or item.get("id") or "").strip()
-                      precio = item.get("precio")
-                      nombre = (item.get("nombre") or item.get("descripcion") or "").strip()
+          for _ in range(max_pages):
+              url = f"https://d3e6htiiul5ek9.cloudfront.net/prod/productos?array_sucursales={SUCURSAL_SEPA}&limit={limit}&offset={offset}"
+              try:
+                  req = urllib.request.Request(url, headers=HEADERS)
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      data = json.loads(resp.read().decode("utf-8"))
+                      items = data.get("productos", [])
+                      if not items:
+                          break
 
-                      if not ean or not precio or not nombre:
-                          continue
+                      for item in items:
+                          ean = str(item.get("id") or "").strip()
+                          precio = item.get("precioMax") or item.get("precioMin")
+                          nombre = (item.get("nombre") or "").strip()
 
-                      productos_a_subir.append({
-                          "ean": ean,
-                          "nombre": nombre,
-                          "marca": (item.get("marca") or "Genérica").strip(),
-                          "categoria": (item.get("categoria") or "Almacén").strip(),
-                          "precio": float(precio),
-                          "sucursal": "la_anonima_junin",
-                          "fuente": "oficial",
-                          "actualizado_en": datetime.now(timezone.utc).isoformat()
-                      })
-          except Exception as e:
-              print("Aviso al consultar la fuente externa:", e)
+                          if not ean or not precio or not nombre:
+                              continue
+
+                          productos_a_subir.append({
+                              "ean": ean,
+                              "nombre": nombre,
+                              "marca": (item.get("marca") or "Genérica").strip(),
+                              "categoria": "Almacén",
+                              "precio": float(precio),
+                              "sucursal": "la_anonima_junin",
+                              "fuente": "oficial",
+                              "actualizado_en": datetime.now(timezone.utc).isoformat()
+                          })
+
+                      if len(items) < limit:
+                          break
+                      offset += limit
+                      time.sleep(0.3)
+              except Exception as e:
+                  print(f"Aviso en offset {offset}:", e)
+                  break
 
           print(f"Productos listos para sincronizar: {len(productos_a_subir)}")
 
